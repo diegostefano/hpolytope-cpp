@@ -7,6 +7,7 @@
 #include "cddlib/linear_programming.hpp"
 #include <Eigen/Core>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
@@ -221,17 +222,25 @@ HPolytope HPolytope::pontryaginDiff(const HPolytope &rhs) const {
         "produces an unsupported unbounded set.");
   }
 
-  Eigen::MatrixXd A;
-  A = A_;
-
   Eigen::VectorXd b;
   b.resizeLike(b_);
 
   for (Eigen::Index row = 0; row < A_.rows(); ++row) {
-    b(row) = b_(row) - rhs.supportFunction(A_.row(row).transpose());
+    const double support = rhs.supportFunction(A_.row(row).transpose());
+    if (support == std::numeric_limits<double>::infinity() &&
+        std::isfinite(b_(row))) {
+      return HPolytope(dimension());
+    }
+
+    if (!std::isfinite(support)) {
+      throw std::runtime_error(
+          "Invalid support value for Pontryagin difference.");
+    }
+
+    b(row) = b_(row) - support;
   }
 
-  return HPolytope(A, b);
+  return HPolytope(A_, b);
 }
 
 HPolytope HPolytope::linearMap(const Eigen::MatrixXd &M) const {

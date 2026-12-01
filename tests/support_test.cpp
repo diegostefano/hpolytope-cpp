@@ -121,7 +121,8 @@ TEST(HPolytopeSupport, EmptySetHasNegativeInfiniteSupportInAnyQueryOrder) {
 
   const hpolytope::HPolytope generators_first = hpolytope::test::MakeEmpty2D();
   ASSERT_TRUE(generators_first.generators().empty());
-  EXPECT_EQ(generators_first.supportFunction(free_direction), negative_infinity);
+  EXPECT_EQ(generators_first.supportFunction(free_direction),
+            negative_infinity);
 }
 
 TEST(HPolytopeSupport, StripHasFiniteAndInfiniteSupport) {

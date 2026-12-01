@@ -109,6 +109,10 @@ on which a method is called, and $Q$ is the other polytope in a binary operation
 The support function returns $-\infty$ for an empty set and $+\infty$ when a
 nonempty set is unbounded in the requested support direction.
 
+The Pontryagin difference returns an empty set if the right operand has support
+$+\infty$ along a constraint normal of the left operand with a finite bound.
+An empty right operand raises `std::invalid_argument`.
+
 ## Testing
 
 ### Testing locally

@@ -5,11 +5,18 @@
 
 #include "runtime.hpp"
 
+#include <stdexcept>
+
 namespace hpolytope::cddlib {
 
 MatrixOwner makeCddMatrix(const Eigen::MatrixXd &A, const Eigen::VectorXd &b) {
   if (A.rows() != b.size()) {
     throw std::invalid_argument("Invalid input inequalities!");
+  }
+
+  if (!A.allFinite() || !b.allFinite()) {
+    throw std::invalid_argument(
+        "Constraint coefficients and bounds must be finite.");
   }
 
   ensureCddlibInitialized();
@@ -111,6 +118,10 @@ eigenVerticesToCddPoly(const std::vector<Eigen::VectorXd> &vertices) {
   for (const Eigen::VectorXd &vertex : vertices) {
     if (vertex_dim != vertex.size()) {
       throw std::invalid_argument("Inconsistent vertex dimensions!");
+    }
+
+    if (!vertex.allFinite()) {
+      throw std::invalid_argument("Vertex coordinates must be finite.");
     }
   }
 

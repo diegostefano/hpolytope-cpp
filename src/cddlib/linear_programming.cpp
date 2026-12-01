@@ -3,6 +3,7 @@
 
 #include "linear_programming.hpp"
 
+#include <cmath>
 #include <sstream>
 
 namespace hpolytope::cddlib {
@@ -22,6 +23,11 @@ void LinearProgramming::setCost(const Eigen::VectorXd &coefficients,
   if (coefficients.size() != static_cast<double>(lp_->d) - 1) {
     throw std::invalid_argument(
         "Incompatible dimmension for coefficients vector");
+  }
+
+  if (!coefficients.allFinite() || !std::isfinite(offset)) {
+    throw std::invalid_argument(
+        "Objective coefficients and offset must be finite.");
   }
 
   const dd_rowrange objective_row = lp_->objrow - 1;
@@ -52,6 +58,11 @@ void LinearProgramming::setConstraints(
         << static_cast<double>(lp_->m) - 1 << "\n";
     throw std::invalid_argument(
         "Incompatible dimmension for upper bound vector: " + oss.str());
+  }
+
+  if (!coefficients_matrix.allFinite() || !upper_bound.allFinite()) {
+    throw std::invalid_argument(
+        "Constraint coefficients and bounds must be finite.");
   }
 
   const dd_rowrange num_constraints = lp_->m - 1;

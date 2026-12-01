@@ -3,6 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <stdexcept>
+
 #include <Eigen/Dense>
 
 #include "hpolytope-cpp/hpolytope.hpp"
@@ -135,6 +138,14 @@ TEST(HPolytopeLinearMap, RejectsIncompatibleInputDimension) {
   const auto p = hpolytope::test::MakeP();
 
   const Eigen::MatrixXd M = Eigen::MatrixXd::Zero(2, 3);
+
+  EXPECT_THROW(p.linearMap(M), std::invalid_argument);
+}
+
+TEST(HPolytopeLinearMap, RejectsOverflowedVertexCoordinates) {
+  const auto p = hpolytope::test::MakeP();
+  Eigen::MatrixXd M(1, 2);
+  M << std::numeric_limits<double>::max(), 0.0;
 
   EXPECT_THROW(p.linearMap(M), std::invalid_argument);
 }

@@ -148,6 +148,10 @@ double HPolytope::supportFunction(const Eigen::VectorXd &direction) const {
         "Invalid direction dimensionality for support function!");
   }
 
+  if (!direction.allFinite()) {
+    throw std::invalid_argument("Support direction must be finite.");
+  }
+
   constexpr double infinity = std::numeric_limits<double>::infinity();
   if (cached_emptiness_flag_.value_or(false))
     return -infinity;

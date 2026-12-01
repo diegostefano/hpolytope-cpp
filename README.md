@@ -106,6 +106,10 @@ on which a method is called, and $Q$ is the other polytope in a binary operation
 | Support function | $h_P(d) = \sup_{x \in P} d^\top x$ | `double supportFunction(const Eigen::VectorXd &direction) const` |
 | Enumerate generators | A set $G$ with $P = \mathrm{conv}(G)$ for bounded $P$ | `std::vector<Eigen::VectorXd> generators() const` |
 
+Constraint coefficients, bounds, and vertex coordinates passed to the cddlib
+backend must be finite. Support directions must also be finite, including when
+generators are cached. Invalid values raise `std::invalid_argument`.
+
 The support function returns $-\infty$ for an empty set and $+\infty$ when a
 nonempty set is unbounded in the requested support direction.
 

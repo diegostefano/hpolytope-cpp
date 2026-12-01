@@ -3,6 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <stdexcept>
+
 #include "hpolytope-cpp/hpolytope.hpp"
 #include "test_polytopes.hpp"
 
@@ -60,6 +63,28 @@ TEST(HPolytopeMinimumRepresentation, PreserveRepresentedSet) {
 
   EXPECT_TRUE(reduced.A().rows() == expected.A().rows());
   EXPECT_TRUE(reduced == expected);
+}
+
+TEST(HPolytopeQueries, RejectsNonfiniteBackendConstraints) {
+  const auto interval = hpolytope::test::MakeInterval();
+  const double infinity = std::numeric_limits<double>::infinity();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+
+  for (double value : {nan, infinity, -infinity}) {
+    SCOPED_TRACE(value);
+    Eigen::MatrixXd A = interval.A();
+    Eigen::VectorXd b = interval.b();
+    A(0, 0) = value;
+    b(0) = value;
+
+    const hpolytope::HPolytope invalid_coefficient(A, interval.b());
+    const hpolytope::HPolytope invalid_bound(interval.A(), b);
+    for (const auto *p : {&invalid_coefficient, &invalid_bound}) {
+      EXPECT_THROW(p->isEmpty(), std::invalid_argument);
+      EXPECT_THROW(p->generators(), std::invalid_argument);
+      EXPECT_THROW(p->minimumRepresentation(), std::invalid_argument);
+    }
+  }
 }
 
 } // namespace

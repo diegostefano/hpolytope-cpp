@@ -93,6 +93,23 @@ TEST(HPolytopeSupport, RejectsDirectionWithWrongDimension) {
   EXPECT_THROW(p.supportFunction(wrong_direction), std::invalid_argument);
 }
 
+TEST(HPolytopeSupport, RejectsNonfiniteDirectionsForCachedAndUncachedSets) {
+  const auto uncached = hpolytope::test::MakeP();
+  const auto cached = hpolytope::test::MakeP();
+  ASSERT_FALSE(cached.generators().empty());
+  const hpolytope::HPolytope empty(2);
+  const double infinity = std::numeric_limits<double>::infinity();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+
+  for (double value : {nan, infinity, -infinity}) {
+    SCOPED_TRACE(value);
+    const Eigen::Vector2d direction(value, 1.0);
+    EXPECT_THROW(uncached.supportFunction(direction), std::invalid_argument);
+    EXPECT_THROW(cached.supportFunction(direction), std::invalid_argument);
+    EXPECT_THROW(empty.supportFunction(direction), std::invalid_argument);
+  }
+}
+
 TEST(HPolytopeSupport, CachedAndUncachedPathsAgree) {
   hpolytope::HPolytope p = hpolytope::test::MakeP();
   const Eigen::Vector2d direction(1.0, 2.0);

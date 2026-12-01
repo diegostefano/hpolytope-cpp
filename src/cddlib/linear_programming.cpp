@@ -15,9 +15,6 @@ LinearProgramming::LinearProgramming(dd_LPObjectiveType type,
   lp_ = LPDataPtrType(dd_CreateLPData(
       type, dd_Real, static_cast<dd_rowrange>(num_constraints + 1),
       static_cast<dd_colrange>(num_variables + 1)));
-
-  lp_->objrow = static_cast<dd_rowrange>(1);
-  lp_->rhscol = static_cast<dd_colrange>(1);
 }
 
 void LinearProgramming::setCost(const Eigen::VectorXd &coefficients,
@@ -27,10 +24,11 @@ void LinearProgramming::setCost(const Eigen::VectorXd &coefficients,
         "Incompatible dimmension for coefficients vector");
   }
 
-  dd_set_d(lp_->A[0][0], offset);
+  const dd_rowrange objective_row = lp_->objrow - 1;
+  dd_set_d(lp_->A[objective_row][0], offset);
 
   for (dd_colrange col = 1; col < lp_->d; ++col) {
-    dd_set_d(lp_->A[0][col], coefficients(col - 1));
+    dd_set_d(lp_->A[objective_row][col], coefficients(col - 1));
   }
 }
 
@@ -56,13 +54,14 @@ void LinearProgramming::setConstraints(
         "Incompatible dimmension for upper bound vector: " + oss.str());
   }
 
-  for (dd_rowrange row = 1; row < lp_->m; ++row) {
-    dd_set_d(lp_->A[row][0], upper_bound(row - 1));
+  const dd_rowrange num_constraints = lp_->m - 1;
+  for (dd_rowrange row = 0; row < num_constraints; ++row) {
+    dd_set_d(lp_->A[row][0], upper_bound(row));
   }
 
   for (dd_colrange col = 1; col < lp_->d; ++col) {
-    for (dd_rowrange row = 1; row < lp_->m; ++row) {
-      dd_set_d(lp_->A[row][col], -coefficients_matrix(row - 1, col - 1));
+    for (dd_rowrange row = 0; row < num_constraints; ++row) {
+      dd_set_d(lp_->A[row][col], -coefficients_matrix(row, col - 1));
     }
   }
 }

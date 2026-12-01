@@ -29,6 +29,21 @@ TEST(HPolytopeSupport, IntervalNegativeDirectionMatchesMpt3) {
   EXPECT_NEAR(actual_left, 2.0, hpolytope::test::kOracleTolerance);
 }
 
+TEST(HPolytopeSupport, TranslatedSingletonIsIndependentOfConstraintOrder) {
+  Eigen::MatrixXd A(2, 1);
+  A << 1.0, -1.0;
+  const Eigen::Vector2d b(-4.0, 4.0);
+  const Eigen::VectorXd direction = Eigen::VectorXd::Ones(1);
+
+  const hpolytope::HPolytope singleton(A, b);
+  const hpolytope::HPolytope reordered(A.colwise().reverse(), b.reverse());
+
+  EXPECT_NEAR(singleton.supportFunction(direction), -4.0,
+              hpolytope::test::kOracleTolerance);
+  EXPECT_NEAR(reordered.supportFunction(direction), -4.0,
+              hpolytope::test::kOracleTolerance);
+}
+
 struct SupportCase2D {
   Eigen::Vector2d direction;
   double expected;

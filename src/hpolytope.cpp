@@ -7,6 +7,7 @@
 #include "cddlib/linear_programming.hpp"
 #include <Eigen/Core>
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 namespace hpolytope {
@@ -146,8 +147,12 @@ double HPolytope::supportFunction(const Eigen::VectorXd &direction) const {
         "Invalid direction dimensionality for support function!");
   }
 
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+  if (cached_emptiness_flag_.value_or(false))
+    return -infinity;
+
   if (cached_generators_.has_value()) {
-    double support = -std::numeric_limits<double>::infinity();
+    double support = -infinity;
 
     for (const auto &vertex : *cached_generators_) {
       support = std::max(support, direction.dot(vertex));
@@ -166,10 +171,11 @@ double HPolytope::supportFunction(const Eigen::VectorXd &direction) const {
     return result;
 
   if (lp.Infeasible())
-    return -std::numeric_limits<double>::infinity();
+    return -infinity;
 
-  if (lp.Unbounded())
-    return std::numeric_limits<double>::infinity();
+  if (lp.Unbounded()) {
+    return isEmpty() ? -infinity : infinity;
+  }
 
   throw std::runtime_error("Unable to evaluate support function.");
 }

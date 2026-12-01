@@ -106,6 +106,9 @@ on which a method is called, and $Q$ is the other polytope in a binary operation
 | Support function | $h_P(d) = \sup_{x \in P} d^\top x$ | `double supportFunction(const Eigen::VectorXd &direction) const` |
 | Enumerate generators | A set $G$ with $P = \mathrm{conv}(G)$ for bounded $P$ | `std::vector<Eigen::VectorXd> generators() const` |
 
+The support function returns $-\infty$ for an empty set and $+\infty$ when a
+nonempty set is unbounded in the requested support direction.
+
 ## Testing
 
 ### Testing locally

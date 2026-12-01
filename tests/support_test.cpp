@@ -3,6 +3,8 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+
 #include <Eigen/Dense>
 
 #include "hpolytope-cpp/hpolytope.hpp"
@@ -101,5 +103,49 @@ TEST(HPolytopeSupport, CachedAndUncachedPathsAgree) {
 
   EXPECT_NEAR(before, 8.0, hpolytope::test::kOracleTolerance);
   EXPECT_NEAR(after, 8.0, hpolytope::test::kOracleTolerance);
+}
+
+TEST(HPolytopeSupport, EmptySetHasNegativeInfiniteSupportInAnyQueryOrder) {
+  const double negative_infinity = -std::numeric_limits<double>::infinity();
+  const Eigen::Vector2d free_direction(0.0, 1.0);
+
+  const hpolytope::HPolytope support_first = hpolytope::test::MakeEmpty2D();
+  EXPECT_EQ(support_first.supportFunction(free_direction), negative_infinity);
+  EXPECT_TRUE(support_first.isEmpty());
+  EXPECT_EQ(support_first.supportFunction(Eigen::Vector2d::Zero()),
+            negative_infinity);
+
+  const hpolytope::HPolytope emptiness_first = hpolytope::test::MakeEmpty2D();
+  ASSERT_TRUE(emptiness_first.isEmpty());
+  EXPECT_EQ(emptiness_first.supportFunction(free_direction), negative_infinity);
+
+  const hpolytope::HPolytope generators_first = hpolytope::test::MakeEmpty2D();
+  ASSERT_TRUE(generators_first.generators().empty());
+  EXPECT_EQ(generators_first.supportFunction(free_direction), negative_infinity);
+}
+
+TEST(HPolytopeSupport, StripHasFiniteAndInfiniteSupport) {
+  Eigen::MatrixXd A(2, 2);
+  A << 1.0, 0.0, -1.0, 0.0;
+  const Eigen::Vector2d b(2.0, 1.0);
+  const hpolytope::HPolytope strip(A, b);
+
+  EXPECT_NEAR(strip.supportFunction(Eigen::Vector2d(1.0, 0.0)), 2.0,
+              hpolytope::test::kOracleTolerance);
+  EXPECT_EQ(strip.supportFunction(Eigen::Vector2d(0.0, 1.0)),
+            std::numeric_limits<double>::infinity());
+  EXPECT_EQ(strip.supportFunction(Eigen::Vector2d::Zero()), 0.0);
+}
+
+TEST(HPolytopeSupport, RayHasFiniteAndInfiniteSupport) {
+  const Eigen::MatrixXd A = Eigen::MatrixXd::Constant(1, 1, -1.0);
+  const Eigen::VectorXd b = Eigen::VectorXd::Constant(1, -2.0);
+  const hpolytope::HPolytope ray(A, b);
+  const Eigen::VectorXd direction = Eigen::VectorXd::Ones(1);
+
+  EXPECT_EQ(ray.supportFunction(direction),
+            std::numeric_limits<double>::infinity());
+  EXPECT_NEAR(ray.supportFunction(-direction), -2.0,
+              hpolytope::test::kOracleTolerance);
 }
 }; // namespace

@@ -121,6 +121,9 @@ An empty right operand raises `std::invalid_argument`.
 
 Vertex-based linear images require bounded inputs, so coordinate-wise centering and scaling improve floating-point accuracy for axis-aligned thin images and LP support queries. But nearly dependent directions remain problematic, while GMP provides exact rational arithmetic within cddlib before double-precision export, which raises `std::overflow_error` for nonfinite coefficients or bounds.
 
+`linearMap()` and `preImage()` throw `std::invalid_argument` when the domain
+or codomain has dimension zero.
+
 ## Testing
 
 ### Testing locally

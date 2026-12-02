@@ -245,6 +245,22 @@ TEST(HPolytopeLinearMap, RejectsIncompatibleInputDimension) {
   EXPECT_THROW(p.linearMap(M), std::invalid_argument);
 }
 
+TEST(HPolytopeLinearMap, RejectsZeroDimensionalAmbientSpaces) {
+  const hpolytope::HPolytope point(Eigen::MatrixXd(0, 0), Eigen::VectorXd(0));
+  const hpolytope::HPolytope empty(2);
+
+  const auto rectangle = hpolytope::test::MakeP();
+  const Eigen::MatrixXd zero_to_zero(0, 0);
+  const Eigen::MatrixXd zero_to_plane(2, 0);
+  const Eigen::MatrixXd plane_to_zero(0, 2);
+
+  EXPECT_THROW(point.linearMap(zero_to_zero), std::invalid_argument);
+  EXPECT_THROW(point.linearMap(zero_to_plane), std::invalid_argument);
+  EXPECT_THROW(rectangle.linearMap(plane_to_zero), std::invalid_argument);
+  EXPECT_THROW(empty.linearMap(plane_to_zero), std::invalid_argument);
+  EXPECT_THROW(plane_to_zero * rectangle, std::invalid_argument);
+}
+
 TEST(HPolytopeLinearMap, RejectsOverflowedVertexCoordinates) {
   const auto p = hpolytope::test::MakeP();
   Eigen::MatrixXd M(1, 2);
@@ -275,6 +291,19 @@ TEST(HPolytopePreImage, RejectsIncompatibleOutputDimension) {
   const Eigen::MatrixXd wrong = Eigen::MatrixXd::Zero(3, 2);
 
   EXPECT_THROW(p.preImage(wrong), std::invalid_argument);
+}
+
+TEST(HPolytopePreImage, RejectsZeroDimensionalAmbientSpaces) {
+  const hpolytope::HPolytope point(Eigen::MatrixXd(0, 0), Eigen::VectorXd(0));
+
+  const auto rectangle = hpolytope::test::MakeP();
+  const Eigen::MatrixXd zero_to_zero(0, 0);
+  const Eigen::MatrixXd zero_to_plane(2, 0);
+  const Eigen::MatrixXd plane_to_zero(0, 2);
+
+  EXPECT_THROW(point.preImage(zero_to_zero), std::invalid_argument);
+  EXPECT_THROW(point.preImage(plane_to_zero), std::invalid_argument);
+  EXPECT_THROW(rectangle.preImage(zero_to_plane), std::invalid_argument);
 }
 
 TEST(HPolytopeOperators, PointContainmentOperatorMatchesMethod) {

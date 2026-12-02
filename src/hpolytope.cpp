@@ -263,6 +263,11 @@ HPolytope HPolytope::linearMap(const Eigen::MatrixXd &M) const {
         "Inconsistent dimension for linearMap input matrix.");
   }
 
+  if (M.rows() == 0 || M.cols() == 0) {
+    throw std::invalid_argument(
+        "linearMap requires positive input and output dimensions.");
+  }
+
   if (isEmpty()) {
     return HPolytope(M.rows());
   }
@@ -298,6 +303,11 @@ HPolytope HPolytope::preImage(const Eigen::MatrixXd &M) const {
   if (M.rows() != dimension()) {
     throw std::invalid_argument(
         "Inconsistent dimension for preImage input matrix.");
+  }
+
+  if (M.rows() == 0 || M.cols() == 0) {
+    throw std::invalid_argument(
+        "preImage requires positive input and output dimensions.");
   }
 
   return HPolytope(A_ * M, b_);

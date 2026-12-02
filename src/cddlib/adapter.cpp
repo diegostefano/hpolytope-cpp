@@ -5,6 +5,8 @@
 
 #include "runtime.hpp"
 
+#include <algorithm>
+#include <numeric>
 #include <stdexcept>
 
 namespace hpolytope::cddlib {
@@ -108,13 +110,35 @@ cddMatrixToEigenInequalities(const MatrixOwner inequality_matrix) {
   return {A, b};
 }
 
-PolyhedraOwner
-eigenVerticesToCddPoly(const std::vector<Eigen::VectorXd> &vertices) {
+/*
+ * Condition the generators using the affine coordinate change
+ *
+ *   z = S^{-1}(x - c)
+ *
+ * where c is the bounding-box center and S is a diagonal
+ * matrix containing the coordinate half-widths.
+ *
+ * After computing A_z * z <= b_z using cddlib, recover
+ * the original H-representation:
+ *
+ *   A_x = A_z * S^{-1}
+ *   b_x = b_z + A_x * c
+ *
+ * Constant coordinates use a scale of one.
+ */
+std::pair<Eigen::MatrixXd, Eigen::VectorXd>
+inequalitiesFromVertices(const std::vector<Eigen::VectorXd> &vertices) {
   if (vertices.size() == 0) {
     throw std::invalid_argument("Input vertices set cannot be empty!");
   }
 
-  Eigen::Index vertex_dim = vertices[0].size();
+  const Eigen::Index vertex_dim = vertices.front().size();
+
+#ifndef GMPRATIONAL
+  Eigen::VectorXd lower = vertices.front();
+  Eigen::VectorXd upper = lower;
+#endif
+
   for (const Eigen::VectorXd &vertex : vertices) {
     if (vertex_dim != vertex.size()) {
       throw std::invalid_argument("Inconsistent vertex dimensions!");
@@ -123,7 +147,26 @@ eigenVerticesToCddPoly(const std::vector<Eigen::VectorXd> &vertices) {
     if (!vertex.allFinite()) {
       throw std::invalid_argument("Vertex coordinates must be finite.");
     }
+#ifndef GMPRATIONAL
+    lower = lower.cwiseMin(vertex);
+    upper = upper.cwiseMax(vertex);
+#endif
   }
+
+#ifndef GMPRATIONAL
+  // Center and scale each coordinate by its spread before hull conversion.
+  Eigen::VectorXd center(vertex_dim);
+  Eigen::VectorXd scale(vertex_dim);
+
+  for (Eigen::Index col = 0; col < vertex_dim; ++col) {
+    center(col) = std::midpoint(lower(col), upper(col));
+
+    const double radius =
+        std::max(center(col) - lower(col), upper(col) - center(col));
+
+    scale(col) = radius > 0.0 ? radius : 1.0;
+  }
+#endif
 
   ensureCddlibInitialized();
 
@@ -142,12 +185,16 @@ eigenVerticesToCddPoly(const std::vector<Eigen::VectorXd> &vertices) {
     const Eigen::VectorXd &vertex = vertices[static_cast<size_t>(row)];
     for (dd_colrange col = 1; col < cdd_matrix->colsize; col++) {
       Eigen::Index eig_col = static_cast<Eigen::Index>(col - 1);
-      dd_set_d(cdd_matrix->matrix[row][col], vertex[eig_col]);
+      double coordinate = vertex[eig_col];
+#ifndef GMPRATIONAL
+      coordinate = (coordinate - center(eig_col)) / scale(eig_col);
+#endif
+      dd_set_d(cdd_matrix->matrix[row][col], coordinate);
     }
   }
 
   dd_ErrorType err;
-  PolyhedraOwner output =
+  PolyhedraOwner poly =
       PolyhedraOwner(dd_DDMatrix2Poly(cdd_matrix.get(), &err));
 
   if (err != dd_NoError) {
@@ -156,7 +203,33 @@ eigenVerticesToCddPoly(const std::vector<Eigen::VectorXd> &vertices) {
     throw std::runtime_error(ss.str());
   }
 
-  return output;
+  cdd_matrix.reset();
+
+  MatrixOwner inequality_matrix = MatrixOwner(dd_CopyInequalities(poly.get()));
+  auto [A, b] = cddMatrixToEigenInequalities(std::move(inequality_matrix));
+
+#ifndef GMPRATIONAL
+  A.array().rowwise() /= scale.transpose().array();
+
+  // Keep small normals from expanded coordinates visible to floating-point LPs.
+  for (Eigen::Index row = 0; row < A.rows(); ++row) {
+    const double magnitude = A.row(row).lpNorm<Eigen::Infinity>();
+
+    if (magnitude > 0.0 && magnitude < 1.0) {
+      A.row(row) /= magnitude;
+      b(row) /= magnitude;
+    }
+  }
+
+  b.noalias() += A * center;
+#endif
+
+  if (!A.allFinite() || !b.allFinite()) {
+    throw std::overflow_error(
+        "Hull conversion produced nonfinite inequalities.");
+  }
+
+  return {std::move(A), std::move(b)};
 }
 
 std::vector<Eigen::VectorXd>
@@ -188,17 +261,6 @@ verticesFromInequalities(const Eigen::MatrixXd &A, const Eigen::VectorXd &b) {
   }
 
   return vertices;
-}
-
-std::pair<Eigen::MatrixXd, Eigen::VectorXd>
-inequalitiesFromVertices(const std::vector<Eigen::VectorXd> &vertices) {
-  ensureCddlibInitialized();
-
-  PolyhedraOwner poly = eigenVerticesToCddPoly(vertices);
-
-  MatrixOwner inequality_matrix = MatrixOwner(dd_CopyInequalities(poly.get()));
-
-  return cddMatrixToEigenInequalities(std::move(inequality_matrix));
 }
 
 std::pair<Eigen::MatrixXd, Eigen::VectorXd>

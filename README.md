@@ -101,7 +101,7 @@ on which a method is called, and $Q$ is the other polytope in a binary operation
 | Intersection | $P \cap Q$ | `HPolytope operator&(const HPolytope &rhs) const` |
 | Minkowski sum | $P \oplus Q = \{p + q \mid p \in P,\ q \in Q\}$ | `HPolytope minkowskiSum(const HPolytope &rhs) const`<br>`HPolytope operator+(const HPolytope &rhs) const` |
 | Pontryagin difference | $P \ominus Q = \{x \mid x + Q \subseteq P\}$ | `HPolytope pontryaginDiff(const HPolytope &rhs) const`<br>`HPolytope operator-(const HPolytope &rhs) const` |
-| Linear image | $MP = \{Mx \mid x \in P\}$ for invertible $M$ | `HPolytope linearMap(const Eigen::MatrixXd &M) const`<br>`HPolytope operator*(const Eigen::MatrixXd &M, const HPolytope &P)` |
+| Linear image | $MP = \{Mx \mid x \in P\}$ | `HPolytope linearMap(const Eigen::MatrixXd &M) const`<br>`HPolytope operator*(const Eigen::MatrixXd &M, const HPolytope &P)` |
 | Linear preimage | $\{x \mid Mx \in P\} = \{x \mid AMx \le b\}$ | `HPolytope preImage(const Eigen::MatrixXd &M) const` |
 | Support function | $h_P(d) = \sup_{x \in P} d^\top x$ | `double supportFunction(const Eigen::VectorXd &direction) const` |
 | Enumerate generators | A set $G$ with $P = \mathrm{conv}(G)$ for bounded $P$ | `std::vector<Eigen::VectorXd> generators() const` |
@@ -118,6 +118,8 @@ optimal value to the original direction.
 The Pontryagin difference returns an empty set if the right operand has support
 $+\infty$ along a constraint normal of the left operand with a finite bound.
 An empty right operand raises `std::invalid_argument`.
+
+Vertex-based linear images require bounded inputs, so coordinate-wise centering and scaling improve floating-point accuracy for axis-aligned thin images and LP support queries. But nearly dependent directions remain problematic, while GMP provides exact rational arithmetic within cddlib before double-precision export, which raises `std::overflow_error` for nonfinite coefficients or bounds.
 
 ## Testing
 

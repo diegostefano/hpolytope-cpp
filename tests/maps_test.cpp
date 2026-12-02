@@ -100,6 +100,109 @@ TEST(HPolytopeLinearMap, EmbedsRectangleInThreeDimensions) {
   EXPECT_TRUE(actual == expected);
 }
 
+TEST(HPolytopeLinearMap, ThinEmbeddingPreservesSupportInInequalities) {
+  const auto rectangle = hpolytope::test::MakeP();
+  constexpr double width = 1e-8;
+
+  Eigen::MatrixXd M(3, 2);
+  M << 1.0, 0.0, 0.0, width, 0.0, 0.0;
+
+  const auto image = rectangle.linearMap(M);
+
+  // Pull back the exported inequalities into coordinates with comparable
+  // widths.
+  const Eigen::DiagonalMatrix<double, 3> scale(1.0, width, 1.0);
+  const auto inequalities =
+      hpolytope::HPolytope(image.A() * scale, image.b()).normalized();
+  ASSERT_FALSE(inequalities.hasCachedGenerators());
+
+  for (const auto &direction : {Eigen::Vector3d(0.0, 1.0 / width, 0.0),
+                                Eigen::Vector3d(1.0, -1.0 / width, 1.0),
+                                Eigen::Vector3d(0.0, 0.0, -1.0)}) {
+    const double expected =
+        rectangle.supportFunction(M.transpose() * direction);
+
+    EXPECT_NEAR(image.supportFunction(direction), expected,
+                hpolytope::test::kOracleTolerance);
+    EXPECT_NEAR(inequalities.supportFunction(scale * direction), expected,
+                hpolytope::test::kOracleTolerance);
+  }
+}
+
+TEST(HPolytopeLinearMap, TranslatedThinImagePreservesSupportInInequalities) {
+  Eigen::MatrixXd A(6, 3);
+  A << Eigen::Matrix3d::Identity(), -Eigen::Matrix3d::Identity();
+
+  Eigen::VectorXd b = Eigen::VectorXd::Ones(6);
+  b(5) = -1.0;
+
+  const hpolytope::HPolytope rectangle(A, b);
+
+  constexpr double width = 1e-8;
+  Eigen::Matrix3d M = Eigen::Matrix3d::Zero();
+  M(0, 0) = 1.0;
+  M(1, 1) = width;
+  M(1, 2) = 3.0;
+
+  const auto image = rectangle.linearMap(M);
+  const Eigen::DiagonalMatrix<double, 3> scale(1.0, width, 1.0);
+  const Eigen::Vector3d center(0.0, 3.0, 0.0);
+
+  const Eigen::MatrixXd image_A = image.A();
+  const auto inequalities =
+      hpolytope::HPolytope(image_A * scale, image.b() - image_A * center)
+          .normalized();
+
+  for (double sign : {-1.0, 1.0}) {
+    const Eigen::Vector3d direction(1.0, sign / width, 0.0);
+    const double expected =
+        rectangle.supportFunction(M.transpose() * direction);
+
+    EXPECT_NEAR(image.supportFunction(direction), expected, 1e-6);
+    EXPECT_NEAR(inequalities.supportFunction(scale * direction),
+                expected - direction.dot(center), 1e-6);
+  }
+}
+
+TEST(HPolytopeLinearMap, NearlySingularImagesPreserveSupportInInequalities) {
+  const auto rectangle = hpolytope::test::MakeP();
+  for (double width : {1e-12, 1e-16}) {
+    SCOPED_TRACE(width);
+
+    Eigen::Matrix2d M;
+    M << 1.0, 0.0, 0.0, width;
+
+    const auto image = rectangle.linearMap(M);
+    const auto inequalities =
+        hpolytope::HPolytope(image.A() * M, image.b()).normalized();
+
+    const Eigen::Vector2d direction(1.0, 1.0 / width);
+    const Eigen::Vector2d pulled_direction = M.transpose() * direction;
+    const double expected = rectangle.supportFunction(pulled_direction);
+
+    EXPECT_NEAR(image.supportFunction(direction), expected,
+                hpolytope::test::kOracleTolerance);
+    EXPECT_NEAR(inequalities.supportFunction(pulled_direction), expected,
+                hpolytope::test::kOracleTolerance);
+  }
+}
+
+TEST(HPolytopeLinearMap, ExpandedCoordinateHasFiniteSupportFromInequalities) {
+  const auto rectangle = hpolytope::test::MakeP();
+
+  Eigen::MatrixXd M(3, 2);
+  M << 1.0, 0.0, 0.0, 1e8, 0.0, 0.0;
+
+  const auto image = rectangle.linearMap(M);
+  const hpolytope::HPolytope inequalities(image.A(), image.b());
+
+  const Eigen::Vector3d direction(0.0, 1e-8, 0.0);
+
+  EXPECT_NEAR(inequalities.supportFunction(direction),
+              rectangle.supportFunction(M.transpose() * direction),
+              hpolytope::test::kOracleTolerance);
+}
+
 TEST(HPolytopeLinearMap, ZeroMapProducesSingleton) {
   const auto p = hpolytope::test::MakeP();
   const Eigen::Matrix2d M = Eigen::Matrix2d::Zero();

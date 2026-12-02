@@ -26,7 +26,8 @@ public:
                     size_t num_constraints);
   ~LinearProgramming() = default;
 
-  void setCost(const Eigen::VectorXd &coefficients, double offset);
+  void setCost(const Eigen::VectorXd &coefficients, double offset,
+               double scale = 1.0);
 
   void setConstraints(const Eigen::MatrixXd &coefficients_matrix,
                       const Eigen::VectorXd &upper_bound);
@@ -57,6 +58,7 @@ private:
       std::unique_ptr<std::remove_pointer_t<dd_LPPtr>, LPDataDeleter>;
 
   LPDataPtrType lp_;
+  double objective_scale_ = 1.0;
 };
 
 } // namespace hpolytope::cddlib

@@ -111,7 +111,9 @@ backend must be finite. Support directions must also be finite, including when
 generators are cached. Invalid values raise `std::invalid_argument`.
 
 The support function returns $-\infty$ for an empty set and $+\infty$ when a
-nonempty set is unbounded in the requested support direction.
+nonempty set is unbounded in the requested support direction. LP-based
+evaluation scales nonzero directions by their infinity norm and rescales the
+optimal value to the original direction.
 
 The Pontryagin difference returns an empty set if the right operand has support
 $+\infty$ along a constraint normal of the left operand with a finite bound.

@@ -175,9 +175,10 @@ double HPolytope::supportFunction(const Eigen::VectorXd &direction) const {
     return support;
   }
 
+  const double scale = direction.lpNorm<Eigen::Infinity>();
   cddlib::LinearProgramming lp(dd_LPmax, dimension(), A_.rows());
   lp.setConstraints(A_, b_);
-  lp.setCost(direction, 0.0);
+  lp.setCost(direction, 0.0, scale > 0.0 ? scale : 1.0);
 
   const double result = lp.solve();
 

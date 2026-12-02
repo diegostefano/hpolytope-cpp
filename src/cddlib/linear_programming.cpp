@@ -19,7 +19,7 @@ LinearProgramming::LinearProgramming(dd_LPObjectiveType type,
 }
 
 void LinearProgramming::setCost(const Eigen::VectorXd &coefficients,
-                                double offset) {
+                                double offset, double scale) {
   if (coefficients.size() != static_cast<double>(lp_->d) - 1) {
     throw std::invalid_argument(
         "Incompatible dimmension for coefficients vector");
@@ -30,12 +30,31 @@ void LinearProgramming::setCost(const Eigen::VectorXd &coefficients,
         "Objective coefficients and offset must be finite.");
   }
 
+  if (!std::isfinite(scale) || scale <= 0.0) {
+    throw std::invalid_argument("Objective scale must be finite and positive.");
+  }
+
   const dd_rowrange objective_row = lp_->objrow - 1;
   dd_set_d(lp_->A[objective_row][0], offset);
 
   for (dd_colrange col = 1; col < lp_->d; ++col) {
     dd_set_d(lp_->A[objective_row][col], coefficients(col - 1));
   }
+
+  // Divide in cddlib's arithmetic so GMP preserves the exact direction.
+  if (scale != 1.0) {
+    mytype divisor;
+    dd_init(divisor);
+    dd_set_d(divisor, scale);
+
+    for (dd_colrange col = 0; col < lp_->d; ++col) {
+      dd_div(lp_->A[objective_row][col], lp_->A[objective_row][col], divisor);
+    }
+
+    dd_clear(divisor);
+  }
+
+  objective_scale_ = scale;
 }
 
 void LinearProgramming::setConstraints(
@@ -91,6 +110,19 @@ double LinearProgramming::solve() {
 
   if (lp_ok == dd_FALSE) {
     throw std::runtime_error("dd_LPSolve returned false.");
+  }
+
+  if (Ok() && objective_scale_ != 1.0) {
+    mytype value;
+
+    dd_init(value);
+    dd_set_d(value, objective_scale_);
+    dd_mul(value, lp_->optvalue, value);
+    const double result = dd_get_d(value);
+
+    dd_clear(value);
+
+    return result;
   }
 
   return dd_get_d(lp_->optvalue);

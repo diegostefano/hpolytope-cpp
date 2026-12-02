@@ -122,6 +122,30 @@ TEST(HPolytopeSupport, CachedAndUncachedPathsAgree) {
   EXPECT_NEAR(after, 8.0, hpolytope::test::kOracleTolerance);
 }
 
+TEST(HPolytopeSupport, IsPositivelyHomogeneousAcrossObjectiveScales) {
+  const auto rectangle = hpolytope::test::MakeP();
+  const Eigen::Vector2d direction(-2.0, 1.0);
+  const double support = rectangle.supportFunction(direction);
+
+  for (double scale :
+       {std::numeric_limits<double>::denorm_min(), 1e-12, 2.0, 1e200}) {
+    SCOPED_TRACE(scale);
+
+    EXPECT_NEAR(rectangle.supportFunction(scale * direction) / scale, support,
+                hpolytope::test::kOracleTolerance);
+  }
+}
+
+TEST(HPolytopeSupport, HasFiniteSupportAlongTheNormalOfAnUnboundedLine) {
+  Eigen::MatrixXd A(2, 2);
+  A << 1.0, 3.0, -1.0, -3.0;
+  const Eigen::Vector2d b(6.0, -6.0);
+  const hpolytope::HPolytope line(A, b);
+
+  EXPECT_NEAR(line.supportFunction(Eigen::Vector2d(1.0, 3.0)), 6.0,
+              hpolytope::test::kOracleTolerance);
+}
+
 TEST(HPolytopeSupport, EmptySetHasNegativeInfiniteSupportInAnyQueryOrder) {
   const double negative_infinity = -std::numeric_limits<double>::infinity();
   const Eigen::Vector2d free_direction(0.0, 1.0);
@@ -159,11 +183,17 @@ TEST(HPolytopeSupport, RayHasFiniteAndInfiniteSupport) {
   const Eigen::MatrixXd A = Eigen::MatrixXd::Constant(1, 1, -1.0);
   const Eigen::VectorXd b = Eigen::VectorXd::Constant(1, -2.0);
   const hpolytope::HPolytope ray(A, b);
-  const Eigen::VectorXd direction = Eigen::VectorXd::Ones(1);
 
-  EXPECT_EQ(ray.supportFunction(direction),
-            std::numeric_limits<double>::infinity());
-  EXPECT_NEAR(ray.supportFunction(-direction), -2.0,
-              hpolytope::test::kOracleTolerance);
+  for (double scale : {std::numeric_limits<double>::denorm_min(), 1e-12, 1.0}) {
+    SCOPED_TRACE(scale);
+
+    const Eigen::VectorXd direction = Eigen::VectorXd::Constant(1, scale);
+    EXPECT_EQ(ray.supportFunction(direction),
+              std::numeric_limits<double>::infinity());
+    EXPECT_NEAR(ray.supportFunction(-direction) / scale, -2.0,
+                hpolytope::test::kOracleTolerance);
+  }
+
+  EXPECT_EQ(ray.supportFunction(Eigen::VectorXd::Zero(1)), 0.0);
 }
 }; // namespace

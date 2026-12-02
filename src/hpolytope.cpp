@@ -60,12 +60,21 @@ bool HPolytope::isEmpty() const {
 }
 
 HPolytope HPolytope::normalized() const {
-  Eigen::VectorXd norms = A_.rowwise().norm();
+  Eigen::VectorXd norms = A_.rowwise().stableNorm();
+
+  if (!norms.allFinite()) {
+    throw std::overflow_error("Constraint norm exceeds representable range.");
+  }
 
   norms = (norms.array() == 0.0).select(1.0, norms.array());
 
   Eigen::MatrixXd A_norm = A_.array().colwise() / norms.array();
   Eigen::VectorXd b_norm = b_.array() / norms.array();
+
+  if (!A_norm.allFinite() || !b_norm.allFinite()) {
+    throw std::overflow_error(
+        "Constraint normalization produced non-finite values.");
+  }
 
   return HPolytope(A_norm, b_norm);
 }

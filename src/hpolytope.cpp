@@ -146,6 +146,10 @@ std::vector<Eigen::VectorXd> HPolytope::generators() const {
 }
 
 HPolytope HPolytope::minimumRepresentation() const {
+  if (isEmpty()) {
+    return HPolytope(dimension());
+  }
+
   auto [minimal_A, minimal_b] = cddlib::canonicalizeInequalities(A_, b_);
 
   return HPolytope(minimal_A, minimal_b);

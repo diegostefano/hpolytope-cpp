@@ -65,6 +65,21 @@ TEST(HPolytopeMinimumRepresentation, PreserveRepresentedSet) {
   EXPECT_TRUE(reduced == expected);
 }
 
+TEST(HPolytopeMinimumRepresentation, ReducesEmptySetsToOneContradiction) {
+  for (const auto &empty : {hpolytope::HPolytope(3),
+                           hpolytope::test::MakeEmpty2D()}) {
+    SCOPED_TRACE(empty.dimension());
+    const auto reduced = empty.minimumRepresentation();
+
+    EXPECT_EQ(reduced.dimension(), empty.dimension());
+    ASSERT_EQ(reduced.A().rows(), 1);
+    ASSERT_EQ(reduced.b().size(), 1);
+    EXPECT_TRUE(reduced.A().isZero(0.0));
+    EXPECT_EQ(reduced.b()(0), -1.0);
+    EXPECT_TRUE(reduced.isEmpty());
+  }
+}
+
 TEST(HPolytopeQueries, RejectsNonfiniteBackendConstraints) {
   const auto interval = hpolytope::test::MakeInterval();
   const double infinity = std::numeric_limits<double>::infinity();

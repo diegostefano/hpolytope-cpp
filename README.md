@@ -24,17 +24,35 @@ method.
 
 ## Installation
 
-Install the build and test dependencies on Ubuntu 24.04, then build from the
-repository root.
+Install the build and test dependencies on Ubuntu 24.04, then build and
+install from the repository root.
 
 ```sh
 sudo apt update
 sudo apt install g++ cmake make pkg-config libcdd-dev libeigen3-dev libgtest-dev
 cmake -S . -B build
 cmake --build build
+cmake --install build --prefix "$HOME/.local"
 ```
 
+Set `-DBUILD_SHARED_LIBS=ON` at configure time to build a shared library or
+`-DHPOLYTOPE_USE_GMP=ON` to select GMP arithmetic. A static package requires
+the matching cddlib arithmetic variant when a downstream project links it.
+
 ## Usage
+
+### Installed package
+
+```cmake
+find_package(hpolytope CONFIG REQUIRED)
+add_executable(example main.cpp)
+target_link_libraries(example PRIVATE hpolytope::hpolytope)
+```
+
+Pass `-DCMAKE_PREFIX_PATH="$HOME/.local"` when configuring the application if
+CMake needs the installation prefix to locate the package.
+
+### Source checkout
 
 With the repository at `external/hpolytope-cpp`, link the library to your
 application in its `CMakeLists.txt`.
@@ -101,10 +119,28 @@ on which a method is called, and $Q$ is the other polytope in a binary operation
 | Intersection | $P \cap Q$ | `HPolytope operator&(const HPolytope &rhs) const` |
 | Minkowski sum | $P \oplus Q = \{p + q \mid p \in P,\ q \in Q\}$ | `HPolytope minkowskiSum(const HPolytope &rhs) const`<br>`HPolytope operator+(const HPolytope &rhs) const` |
 | Pontryagin difference | $P \ominus Q = \{x \mid x + Q \subseteq P\}$ | `HPolytope pontryaginDiff(const HPolytope &rhs) const`<br>`HPolytope operator-(const HPolytope &rhs) const` |
-| Linear image | $MP = \{Mx \mid x \in P\}$ for invertible $M$ | `HPolytope linearMap(const Eigen::MatrixXd &M) const`<br>`HPolytope operator*(const Eigen::MatrixXd &M, const HPolytope &P)` |
+| Linear image | $MP = \{Mx \mid x \in P\}$ | `HPolytope linearMap(const Eigen::MatrixXd &M) const`<br>`HPolytope operator*(const Eigen::MatrixXd &M, const HPolytope &P)` |
 | Linear preimage | $\{x \mid Mx \in P\} = \{x \mid AMx \le b\}$ | `HPolytope preImage(const Eigen::MatrixXd &M) const` |
 | Support function | $h_P(d) = \sup_{x \in P} d^\top x$ | `double supportFunction(const Eigen::VectorXd &direction) const` |
 | Enumerate generators | A set $G$ with $P = \mathrm{conv}(G)$ for bounded $P$ | `std::vector<Eigen::VectorXd> generators() const` |
+
+Constraint coefficients, bounds, and vertex coordinates passed to the cddlib
+backend must be finite. Support directions must also be finite, including when
+generators are cached. Invalid values raise `std::invalid_argument`.
+
+The support function returns $-\infty$ for an empty set and $+\infty$ when a
+nonempty set is unbounded in the requested support direction. LP-based
+evaluation scales nonzero directions by their infinity norm and rescales the
+optimal value to the original direction.
+
+The Pontryagin difference returns an empty set if the right operand has support
+$+\infty$ along a constraint normal of the left operand with a finite bound.
+An empty right operand raises `std::invalid_argument`.
+
+Vertex-based linear images require bounded inputs, so coordinate-wise centering and scaling improve floating-point accuracy for axis-aligned thin images and LP support queries. But nearly dependent directions remain problematic, while GMP provides exact rational arithmetic within cddlib before double-precision export, which raises `std::overflow_error` for nonfinite coefficients or bounds.
+
+`linearMap()` and `preImage()` throw `std::invalid_argument` when the domain
+or codomain has dimension zero.
 
 ## Testing
 
@@ -118,9 +154,15 @@ ctest --test-dir build --output-on-failure
 
 ### Testing with Docker
 
+CI builds this Dockerfile and runs the same CTest suite in both cddlib
+arithmetic modes.
+
 ```sh
-docker build -t hpolytope-cpp .
-docker run --rm hpolytope-cpp
+docker build --build-arg HPOLYTOPE_USE_GMP=OFF -t hpolytope-cpp:double .
+docker run --rm hpolytope-cpp:double
+
+docker build --build-arg HPOLYTOPE_USE_GMP=ON -t hpolytope-cpp:gmp .
+docker run --rm hpolytope-cpp:gmp
 ```
 
 ## License

@@ -3,6 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <stdexcept>
+
 #include <Eigen/Dense>
 
 #include "hpolytope-cpp/hpolytope.hpp"
@@ -104,6 +107,38 @@ TEST(HPolytopePontryaginDifference, RejectsDifferentDimensions) {
   const hpolytope::HPolytope t = hpolytope::test::MakeT();
   const hpolytope::HPolytope interval = hpolytope::test::MakeInterval();
   EXPECT_THROW(t - interval, std::invalid_argument);
+}
+
+TEST(HPolytopePontryaginDifference, UnboundedSupportProducesEmptySet) {
+  const auto interval = hpolytope::test::MakeInterval();
+  const Eigen::MatrixXd A = Eigen::MatrixXd::Constant(1, 1, -1.0);
+  const hpolytope::HPolytope ray(A, Eigen::VectorXd::Zero(1));
+
+  const auto actual = interval.pontryaginDiff(ray);
+
+  EXPECT_EQ(actual.dimension(), interval.dimension());
+  ASSERT_TRUE(actual.b().allFinite());
+  EXPECT_TRUE(actual.isEmpty());
+}
+
+TEST(HPolytopePontryaginDifference, UnboundedRightOperandWithFiniteSupport) {
+  const Eigen::MatrixXd A = Eigen::MatrixXd::Constant(1, 1, -1.0);
+  const hpolytope::HPolytope ray(A, Eigen::VectorXd::Zero(1));
+  const Eigen::VectorXd direction = Eigen::VectorXd::Ones(1);
+
+  const auto actual = ray - ray;
+
+  EXPECT_NEAR(actual.supportFunction(-direction), 0.0,
+              hpolytope::test::kOracleTolerance);
+  EXPECT_EQ(actual.supportFunction(direction),
+            std::numeric_limits<double>::infinity());
+}
+
+TEST(HPolytopePontryaginDifference, RejectsEmptyRightOperand) {
+  const auto interval = hpolytope::test::MakeInterval();
+  const hpolytope::HPolytope empty(1);
+
+  EXPECT_THROW(interval - empty, std::invalid_argument);
 }
 
 } // namespace

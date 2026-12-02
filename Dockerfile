@@ -1,15 +1,14 @@
 FROM ubuntu:24.04
 
-RUN set -ex; \
-    apt update; \
-    apt install -y g++ cmake libcdd-dev libeigen3-dev libgtest-dev;
+RUN apt-get update && apt-get install -y \
+    g++ cmake make pkg-config libcdd-dev libeigen3-dev libgtest-dev
 
 WORKDIR /app
 
 COPY . .
 
-RUN set -ex; \
-    cmake -S . -B build; \
-    cmake --build build;
+ARG HPOLYTOPE_USE_GMP=OFF
+RUN cmake -S . -B build -DBUILD_TESTING=ON -DHPOLYTOPE_USE_GMP="${HPOLYTOPE_USE_GMP}" \
+    && cmake --build build --parallel 2
 
-CMD ["ctest", "--test-dir", "build", "--output-on-failure"]
+CMD ["ctest", "--test-dir", "build", "--output-on-failure", "--no-tests=error"]

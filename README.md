@@ -136,9 +136,15 @@ ctest --test-dir build --output-on-failure
 
 ### Testing with Docker
 
+CI builds this Dockerfile and runs the same CTest suite in both cddlib
+arithmetic modes.
+
 ```sh
-docker build -t hpolytope-cpp .
-docker run --rm hpolytope-cpp
+docker build --build-arg HPOLYTOPE_USE_GMP=OFF -t hpolytope-cpp:double .
+docker run --rm hpolytope-cpp:double
+
+docker build --build-arg HPOLYTOPE_USE_GMP=ON -t hpolytope-cpp:gmp .
+docker run --rm hpolytope-cpp:gmp
 ```
 
 ## License

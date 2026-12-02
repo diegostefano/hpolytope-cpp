@@ -11,7 +11,12 @@ permissions:
 
 jobs:
   build-and-test:
+    name: Build and test (GMP ${{ matrix.gmp }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        gmp: ['OFF', 'ON']
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -19,10 +24,10 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ cmake make pkg-config libcdd-dev libeigen3-dev libgtest-dev
+          sudo apt-get install -y g++ cmake make pkg-config libcdd-dev libeigen3-dev libgmp-dev libgtest-dev
 
       - name: Configure
-        run: cmake -S . -B build -DBUILD_TESTING=ON
+        run: cmake -S . -B build -DBUILD_TESTING=ON -DHPOLYTOPE_USE_GMP=${{ matrix.gmp }}
 
       - name: Build
         run: cmake --build build --parallel 2

@@ -24,17 +24,35 @@ method.
 
 ## Installation
 
-Install the build and test dependencies on Ubuntu 24.04, then build from the
-repository root.
+Install the build and test dependencies on Ubuntu 24.04, then build and
+install from the repository root.
 
 ```sh
 sudo apt update
 sudo apt install g++ cmake make pkg-config libcdd-dev libeigen3-dev libgtest-dev
 cmake -S . -B build
 cmake --build build
+cmake --install build --prefix "$HOME/.local"
 ```
 
+Set `-DBUILD_SHARED_LIBS=ON` at configure time to build a shared library or
+`-DHPOLYTOPE_USE_GMP=ON` to select GMP arithmetic. A static package requires
+the matching cddlib arithmetic variant when a downstream project links it.
+
 ## Usage
+
+### Installed package
+
+```cmake
+find_package(hpolytope CONFIG REQUIRED)
+add_executable(example main.cpp)
+target_link_libraries(example PRIVATE hpolytope::hpolytope)
+```
+
+Pass `-DCMAKE_PREFIX_PATH="$HOME/.local"` when configuring the application if
+CMake needs the installation prefix to locate the package.
+
+### Source checkout
 
 With the repository at `external/hpolytope-cpp`, link the library to your
 application in its `CMakeLists.txt`.
